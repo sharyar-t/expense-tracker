@@ -7,7 +7,7 @@
 Из `frontend/`:
 
 ```bash
-npm install     # перед первым запуском; версия Node.js — в ../.nvmrc
+npm install     # перед первым запуском; версия Node.js — в .nvmrc
 npm start       # localhost:4200, для /api нужен запущенный бэкенд
 npm test -- --watch=false
 npm test -- --watch=false --include='**/expenses.spec.ts' --filter='adds an expense'   # один тест

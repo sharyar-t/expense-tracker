@@ -1,19 +1,8 @@
+# Общие правила. Остальные — в backend/.gitignore и frontend/.gitignore
 .DS_Store
 .env
 .env.*
 !.env.example
 
-# Go
-/backend/bin/
-*.test
-*.out
-*.prof
-
-# Node / Angular (подробнее — в frontend/.gitignore)
-node_modules/
-
 # IDE
 .idea/
-
-# База данных
-/backend/data/

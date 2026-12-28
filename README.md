@@ -5,7 +5,7 @@
 
 ## Запуск
 
-Нужны Go и Node.js (версия указана в `.nvmrc`).
+Нужны Go и Node.js (версия указана в `frontend/.nvmrc`).
 
 ```bash
 cd frontend && npm install && cd ..
