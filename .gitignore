@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Go
+/backend/bin/
+*.test
+*.out
+*.prof
+
+# Node / Angular (подробнее — в frontend/.gitignore)
+node_modules/
+
+# IDE
+.idea/
