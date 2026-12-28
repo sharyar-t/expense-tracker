@@ -14,6 +14,7 @@ import (
 
 	"github.com/sharyar-t/expense-tracker/backend/internal/config"
 	"github.com/sharyar-t/expense-tracker/backend/internal/httpapi"
+	"github.com/sharyar-t/expense-tracker/backend/internal/storage"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -27,14 +28,20 @@ func main() {
 	}
 }
 
-func run(logger *slog.Logger) error {
+func run(logger *slog.Logger) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	cfg := config.Load()
+	store, err := storage.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return fmt.Errorf("opening storage %s: %w", cfg.DBPath, err)
+	}
+	defer func() { err = errors.Join(err, store.Close()) }()
+
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewHandler(logger),
+		Handler:           httpapi.NewHandler(logger, store),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

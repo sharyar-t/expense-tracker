@@ -1,0 +1,38 @@
+<main>
+  <h1>Расходы</h1>
+
+  <section aria-labelledby="new-expense">
+    <h2 id="new-expense">Новый расход</h2>
+    <app-expense-form [categories]="categories()" />
+  </section>
+
+  <section aria-labelledby="history">
+    <header>
+      <h2 id="history">История</h2>
+      @if (resource.hasValue()) {
+        <p class="total">
+          Всего: <strong>{{ total() }}</strong>
+        </p>
+      }
+    </header>
+
+    <p class="error" role="alert">
+      @if (removeFailed()) {
+        Не удалось удалить расход. Попробуйте ещё раз.
+      }
+    </p>
+
+    @if (resource.hasValue()) {
+      @if (expenses().length) {
+        <app-expense-list [expenses]="expenses()" (removed)="remove($event)" />
+      } @else {
+        <p>Расходов пока нет. Добавьте первый.</p>
+      }
+    } @else if (resource.error()) {
+      <p role="alert">Не удалось загрузить расходы.</p>
+      <button type="button" (click)="resource.reload()">Повторить</button>
+    } @else {
+      <p>Загрузка…</p>
+    }
+  </section>
+</main>

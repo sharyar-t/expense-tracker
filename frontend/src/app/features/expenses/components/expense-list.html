@@ -1,0 +1,19 @@
+<ul>
+  @for (row of rows(); track row.expense.id) {
+    <li>
+      <div class="details">
+        <strong>{{ row.expense.category }}</strong>
+        <span class="muted">
+          <time [attr.datetime]="row.expense.spentOn">{{ row.date }}</time>
+          @if (row.expense.note) {
+            · {{ row.expense.note }}
+          }
+        </span>
+      </div>
+      <span class="amount">{{ row.amount }}</span>
+      <button type="button" [attr.aria-label]="row.removeLabel" (click)="removed.emit(row.expense)">
+        Удалить
+      </button>
+    </li>
+  }
+</ul>
