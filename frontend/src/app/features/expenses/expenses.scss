@@ -1,11 +1,13 @@
 main {
-  max-width: 44rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: 72rem;
   margin: 0 auto;
   padding: 2rem 1rem;
 }
 
 section {
-  margin-top: 1.5rem;
   padding: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -42,4 +44,24 @@ header {
 .error {
   margin: 0.5rem 0;
   color: var(--danger);
+}
+
+// На широком экране форма слева остаётся на месте, а список справа прокручивается вместе со страницей.
+@media (min-width: 56rem) {
+  main {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  h1 {
+    grid-column: 1 / -1;
+  }
+
+  .editor {
+    position: sticky;
+    top: 1.5rem;
+    // Если окно ниже формы, она прокручивается сама, и кнопки остаются доступны.
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+  }
 }

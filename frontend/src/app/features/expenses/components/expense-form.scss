@@ -1,6 +1,10 @@
+:host {
+  container-type: inline-size;
+}
+
 form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem 1rem;
 }
 
@@ -33,8 +37,9 @@ label {
   gap: 1rem;
 }
 
-@media (max-width: 36rem) {
+// Поля встают в два столбца, только если хватает ширины самой формы, а не окна.
+@container (min-width: 32rem) {
   form {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
