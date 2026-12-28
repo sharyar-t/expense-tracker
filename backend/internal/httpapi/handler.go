@@ -15,12 +15,17 @@ import (
 
 const maxBodyBytes = 64 << 10
 
-// ExpenseStore — хранилище расходов, которое нужно обработчикам.
-type ExpenseStore interface {
+// Store — хранилище, которое нужно обработчикам.
+type Store interface {
 	List(ctx context.Context) ([]expense.Expense, error)
 	Create(ctx context.Context, draft expense.Draft) (expense.Expense, error)
 	Update(ctx context.Context, e expense.Expense) error
 	Delete(ctx context.Context, id int64) error
+
+	ListCategories(ctx context.Context) ([]expense.Category, error)
+	CreateCategory(ctx context.Context, name string) (expense.Category, error)
+	RenameCategory(ctx context.Context, category expense.Category) error
+	DeleteCategory(ctx context.Context, id int64) error
 }
 
 type healthResponse struct {
@@ -33,11 +38,11 @@ type errorResponse struct {
 
 type handler struct {
 	logger *slog.Logger
-	store  ExpenseStore
+	store  Store
 }
 
 // NewHandler собирает маршруты API.
-func NewHandler(logger *slog.Logger, store ExpenseStore) http.Handler {
+func NewHandler(logger *slog.Logger, store Store) http.Handler {
 	h := &handler{logger: logger, store: store}
 
 	mux := http.NewServeMux()
@@ -46,6 +51,10 @@ func NewHandler(logger *slog.Logger, store ExpenseStore) http.Handler {
 	mux.HandleFunc("POST /api/expenses", h.createExpense)
 	mux.HandleFunc("PUT /api/expenses/{id}", h.updateExpense)
 	mux.HandleFunc("DELETE /api/expenses/{id}", h.deleteExpense)
+	mux.HandleFunc("GET /api/categories", h.listCategories)
+	mux.HandleFunc("POST /api/categories", h.createCategory)
+	mux.HandleFunc("PUT /api/categories/{id}", h.renameCategory)
+	mux.HandleFunc("DELETE /api/categories/{id}", h.deleteCategory)
 
 	// Не даёт чужим сайтам менять данные через браузер пользователя.
 	return http.NewCrossOriginProtection().Handler(mux)
@@ -72,7 +81,7 @@ func (h *handler) createExpense(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.store.Create(r.Context(), draft)
 	if err != nil {
-		h.internalError(w, r, err)
+		h.storeError(w, r, err)
 		return
 	}
 	h.writeJSON(w, http.StatusCreated, created)
@@ -113,7 +122,7 @@ func (h *handler) deleteExpense(w http.ResponseWriter, r *http.Request) {
 func (h *handler) readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		h.writeError(w, http.StatusBadRequest, "expense id must be an integer")
+		h.writeError(w, http.StatusBadRequest, "id must be an integer")
 		return 0, false
 	}
 	return id, true
@@ -122,23 +131,10 @@ func (h *handler) readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 // readDraft читает и проверяет расход из тела запроса.
 // При ошибке сам отправляет ответ и возвращает false.
 func (h *handler) readDraft(w http.ResponseWriter, r *http.Request) (expense.Draft, bool) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	decoder.DisallowUnknownFields()
-
 	var draft expense.Draft
-	if err := decoder.Decode(&draft); err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			h.writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
-			return expense.Draft{}, false
-		}
-		h.writeError(w, http.StatusBadRequest, "request body must be a valid expense in JSON")
+	if !h.readJSON(w, r, &draft) {
 		return expense.Draft{}, false
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		h.writeError(w, http.StatusBadRequest, "request body must contain a single JSON object")
-		return expense.Draft{}, false
-	}
-
 	draft, err := draft.Normalize()
 	if err != nil {
 		h.writeError(w, http.StatusBadRequest, err.Error())
@@ -147,13 +143,39 @@ func (h *handler) readDraft(w http.ResponseWriter, r *http.Request) (expense.Dra
 	return draft, true
 }
 
-// storeError отвечает 404, если расхода нет, и 500 при остальных ошибках хранилища.
-func (h *handler) storeError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, expense.ErrNotFound) {
-		h.writeError(w, http.StatusNotFound, "expense not found")
-		return
+// readJSON разбирает тело запроса в target.
+// При ошибке сам отправляет ответ и возвращает false.
+func (h *handler) readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(target); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			h.writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
+			return false
+		}
+		h.writeError(w, http.StatusBadRequest, "request body must be valid JSON with known fields")
+		return false
 	}
-	h.internalError(w, r, err)
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		h.writeError(w, http.StatusBadRequest, "request body must contain a single JSON object")
+		return false
+	}
+	return true
+}
+
+// storeError переводит ошибки предметной области в ответы 4xx, а остальные — в 500.
+func (h *handler) storeError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, expense.ErrInvalid):
+		h.writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, expense.ErrNotFound), errors.Is(err, expense.ErrCategoryNotFound):
+		h.writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, expense.ErrCategoryExists), errors.Is(err, expense.ErrCategoryInUse):
+		h.writeError(w, http.StatusConflict, err.Error())
+	default:
+		h.internalError(w, r, err)
+	}
 }
 
 // internalError пишет подробности в лог, а клиенту отдаёт общий текст.

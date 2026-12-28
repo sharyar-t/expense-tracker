@@ -1,4 +1,4 @@
-// Package expense описывает расход и правила его проверки.
+// Package expense описывает расходы, их категории и правила проверки.
 package expense
 
 import (
@@ -10,9 +10,8 @@ import (
 )
 
 const (
-	maxAmountMinor    = 1_000_000_000_000
-	maxCategoryLength = 50
-	maxNoteLength     = 500
+	maxAmountMinor = 1_000_000_000_000
+	maxNoteLength  = 500
 )
 
 var (
@@ -26,8 +25,8 @@ var (
 type Draft struct {
 	// AmountMinor — сумма в сотых долях валюты: 12,50 хранится как 1250.
 	// Целое число исключает ошибки округления.
-	AmountMinor int64  `json:"amountMinor"`
-	Category    string `json:"category"`
+	AmountMinor int64 `json:"amountMinor"`
+	CategoryID  int64 `json:"categoryId"`
 	// SpentOn — календарная дата расхода в формате YYYY-MM-DD.
 	SpentOn string `json:"spentOn"`
 	Note    string `json:"note"`
@@ -42,14 +41,13 @@ type Expense struct {
 // Normalize убирает лишние пробелы и проверяет данные.
 // Ошибки проверки оборачивают ErrInvalid.
 func (d Draft) Normalize() (Draft, error) {
-	d.Category = strings.TrimSpace(d.Category)
 	d.Note = strings.TrimSpace(d.Note)
 
 	if d.AmountMinor <= 0 || d.AmountMinor > maxAmountMinor {
 		return Draft{}, fmt.Errorf("%w: amountMinor must be between 1 and %d", ErrInvalid, maxAmountMinor)
 	}
-	if d.Category == "" || utf8.RuneCountInString(d.Category) > maxCategoryLength {
-		return Draft{}, fmt.Errorf("%w: category must contain 1 to %d characters", ErrInvalid, maxCategoryLength)
+	if d.CategoryID <= 0 {
+		return Draft{}, fmt.Errorf("%w: categoryId is required", ErrInvalid)
 	}
 	if _, err := time.Parse(time.DateOnly, d.SpentOn); err != nil {
 		return Draft{}, fmt.Errorf("%w: spentOn must be a date in YYYY-MM-DD format", ErrInvalid)

@@ -1,0 +1,24 @@
+<form novalidate (submit)="save($event)">
+  <label [attr.for]="fieldId()">Название</label>
+  <div class="row">
+    <input
+      [id]="fieldId()"
+      autocomplete="off"
+      [attr.aria-describedby]="fieldId() + '-error'"
+      [formField]="categoryForm.name"
+    />
+    <button type="submit" class="primary" [disabled]="categoryForm().submitting()">
+      {{ category() ? 'Сохранить' : 'Добавить' }}
+    </button>
+    @if (category()) {
+      <button type="button" (click)="cancelled.emit()">Отмена</button>
+    }
+  </div>
+  <p class="error" role="alert" [id]="fieldId() + '-error'">
+    @if (failure()) {
+      {{ failure() }}
+    } @else if (categoryForm.name().touched()) {
+      {{ categoryForm.name().errors()[0]?.message }}
+    }
+  </p>
+</form>

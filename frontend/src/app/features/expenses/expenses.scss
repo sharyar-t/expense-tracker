@@ -7,22 +7,6 @@ main {
   padding: 2rem 1rem;
 }
 
-section {
-  padding: 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-}
-
-h1,
-h2 {
-  margin: 0;
-}
-
-h2 {
-  font-size: 1.125rem;
-}
-
 app-expense-form {
   display: block;
   margin-top: 1rem;
@@ -43,7 +27,6 @@ header {
 
 .error {
   margin: 0.5rem 0;
-  color: var(--danger);
 }
 
 // На широком экране форма слева остаётся на месте, а список справа прокручивается вместе со страницей.

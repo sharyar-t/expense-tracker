@@ -8,16 +8,17 @@ import {
   untracked,
 } from '@angular/core';
 import { FormField, form, maxLength, required, submit, validate } from '@angular/forms/signals';
+import { Category } from '../../categories/category.model';
 import { Expense } from '../expense.model';
 import { formatAmount, parseAmount, toDateInput } from '../expense-format';
 import { ExpensesData } from '../expenses-data';
 
 function emptyExpense() {
-  return { amount: '', category: '', spentOn: toDateInput(new Date()), note: '' };
+  return { amount: '', categoryId: '', spentOn: toDateInput(new Date()), note: '' };
 }
 
-function fromExpense({ amountMinor, category, spentOn, note }: Expense) {
-  return { amount: formatAmount(amountMinor), category, spentOn, note };
+function fromExpense({ amountMinor, categoryId, spentOn, note }: Expense) {
+  return { amount: formatAmount(amountMinor), categoryId: String(categoryId), spentOn, note };
 }
 
 @Component({
@@ -29,8 +30,8 @@ function fromExpense({ amountMinor, category, spentOn, note }: Expense) {
 export class ExpenseForm {
   private readonly data = inject(ExpensesData);
 
-  /** Подсказки для поля категории. */
-  readonly categories = input<string[]>([]);
+  /** Категории, из которых можно выбрать. */
+  readonly categories = input<Category[]>([]);
 
   /** Расход, который редактируется. Без него форма добавляет новый. */
   readonly expense = input<Expense>();
@@ -49,10 +50,7 @@ export class ExpenseForm {
         ? { kind: 'amount', message: 'Введите сумму больше нуля, например 1250,50' }
         : undefined,
     );
-    validate(path.category, ({ value }) =>
-      value().trim() ? undefined : { kind: 'category', message: 'Укажите категорию' },
-    );
-    maxLength(path.category, 50, { message: 'Не больше 50 символов' });
+    required(path.categoryId, { message: 'Укажите категорию' });
     required(path.spentOn, { message: 'Укажите дату' });
     maxLength(path.note, 500, { message: 'Не больше 500 символов' });
   });
@@ -77,12 +75,12 @@ export class ExpenseForm {
 
     await submit(this.expenseForm, async () => {
       const expense = this.expense();
-      const { amount, category, spentOn, note } = this.model();
+      const { amount, categoryId, spentOn, note } = this.model();
       const amountMinor = parseAmount(amount);
       if (amountMinor === undefined) {
         return;
       }
-      const draft = { amountMinor, category: category.trim(), spentOn, note: note.trim() };
+      const draft = { amountMinor, categoryId: Number(categoryId), spentOn, note: note.trim() };
       try {
         await (expense ? this.data.update(expense.id, draft) : this.data.add(draft));
       } catch {

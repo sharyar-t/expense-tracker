@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { Expense } from '../expense.model';
+import { NamedExpense } from '../expense.model';
 import { formatAmount, formatDate } from '../expense-format';
 
 /** ID кнопки «Изменить»: по нему страница возвращает фокус после редактирования. */
@@ -13,9 +13,9 @@ export function editButtonId(expenseId: number): string {
   styleUrl: './expense-list.scss',
 })
 export class ExpenseList {
-  readonly expenses = input.required<Expense[]>();
-  readonly edited = output<Expense>();
-  readonly removed = output<Expense>();
+  readonly expenses = input.required<NamedExpense[]>();
+  readonly edited = output<NamedExpense>();
+  readonly removed = output<NamedExpense>();
 
   protected readonly rows = computed(() =>
     this.expenses().map((expense) => {

@@ -1,7 +1,7 @@
 <main>
   <h1>Расходы</h1>
 
-  <section class="editor" aria-labelledby="expense-form">
+  <section class="card editor" aria-labelledby="expense-form">
     @if (editing(); as expense) {
       <h2 id="expense-form">Изменить расход</h2>
       <app-expense-form
@@ -16,10 +16,10 @@
     }
   </section>
 
-  <section aria-labelledby="history">
+  <section class="card" aria-labelledby="history">
     <header>
       <h2 id="history">История</h2>
-      @if (resource.hasValue()) {
+      @if (ready()) {
         <p class="total">
           Всего: <strong>{{ total() }}</strong>
         </p>
@@ -32,7 +32,7 @@
       }
     </p>
 
-    @if (resource.hasValue()) {
+    @if (ready()) {
       @if (expenses().length) {
         <app-expense-list
           [expenses]="expenses()"
@@ -42,9 +42,9 @@
       } @else {
         <p>Расходов пока нет. Добавьте первый.</p>
       }
-    } @else if (resource.error()) {
+    } @else if (failed()) {
       <p role="alert">Не удалось загрузить расходы.</p>
-      <button type="button" (click)="resource.reload()">Повторить</button>
+      <button type="button" (click)="retry()">Повторить</button>
     } @else {
       <p>Загрузка…</p>
     }

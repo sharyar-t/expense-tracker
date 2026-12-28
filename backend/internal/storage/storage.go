@@ -1,4 +1,4 @@
-// Package storage хранит расходы в SQLite.
+// Package storage хранит расходы и категории в SQLite.
 package storage
 
 import (
@@ -22,7 +22,7 @@ import (
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// Store читает и записывает расходы.
+// Store читает и записывает расходы и категории.
 type Store struct {
 	db *sql.DB
 }
@@ -34,7 +34,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	}
 
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() +
-		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("opening database: %w", err)
@@ -53,25 +53,31 @@ func prepare(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("connecting to database: %w", err)
 	}
 
-	source, err := iofs.New(migrationFiles, "migrations")
+	migrator, err := newMigrator(db)
 	if err != nil {
-		return fmt.Errorf("reading migrations: %w", err)
-	}
-	defer source.Close()
-
-	driver, err := sqlite.WithInstance(db, &sqlite.Config{})
-	if err != nil {
-		return fmt.Errorf("preparing migrations: %w", err)
-	}
-	// migrator.Close не вызываем: он закрыл бы и само соединение с базой.
-	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		return fmt.Errorf("preparing migrations: %w", err)
+		return err
 	}
 	if err := migrator.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("applying migrations: %w", err)
 	}
 	return nil
+}
+
+// newMigrator готовит миграции. Закрывать его не нужно: Close закрыл бы и саму базу.
+func newMigrator(db *sql.DB) (*migrate.Migrate, error) {
+	source, err := iofs.New(migrationFiles, "migrations")
+	if err != nil {
+		return nil, fmt.Errorf("reading migrations: %w", err)
+	}
+	driver, err := sqlite.WithInstance(db, &sqlite.Config{})
+	if err != nil {
+		return nil, fmt.Errorf("preparing migrations: %w", err)
+	}
+	migrator, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
+	if err != nil {
+		return nil, fmt.Errorf("preparing migrations: %w", err)
+	}
+	return migrator, nil
 }
 
 // Close закрывает базу.
@@ -82,7 +88,7 @@ func (s *Store) Close() error {
 // List возвращает все расходы, начиная с самых новых.
 func (s *Store) List(ctx context.Context) ([]expense.Expense, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, amount_minor, category, spent_on, note
+		`SELECT id, amount_minor, category_id, spent_on, note
 		 FROM expenses
 		 ORDER BY spent_on DESC, id DESC`)
 	if err != nil {
@@ -93,7 +99,7 @@ func (s *Store) List(ctx context.Context) ([]expense.Expense, error) {
 	expenses := []expense.Expense{}
 	for rows.Next() {
 		var e expense.Expense
-		if err := rows.Scan(&e.ID, &e.AmountMinor, &e.Category, &e.SpentOn, &e.Note); err != nil {
+		if err := rows.Scan(&e.ID, &e.AmountMinor, &e.CategoryID, &e.SpentOn, &e.Note); err != nil {
 			return nil, fmt.Errorf("scanning expense: %w", err)
 		}
 		expenses = append(expenses, e)
@@ -107,8 +113,11 @@ func (s *Store) List(ctx context.Context) ([]expense.Expense, error) {
 // Create сохраняет расход и возвращает его вместе с присвоенным ID.
 func (s *Store) Create(ctx context.Context, draft expense.Draft) (expense.Expense, error) {
 	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO expenses (amount_minor, category, spent_on, note) VALUES (?, ?, ?, ?)`,
-		draft.AmountMinor, draft.Category, draft.SpentOn, draft.Note)
+		`INSERT INTO expenses (amount_minor, category_id, spent_on, note) VALUES (?, ?, ?, ?)`,
+		draft.AmountMinor, draft.CategoryID, draft.SpentOn, draft.Note)
+	if isForeignKeyError(err) {
+		return expense.Expense{}, unknownCategory(draft)
+	}
 	if err != nil {
 		return expense.Expense{}, fmt.Errorf("inserting expense: %w", err)
 	}
@@ -122,12 +131,15 @@ func (s *Store) Create(ctx context.Context, draft expense.Draft) (expense.Expens
 // Update заменяет данные расхода с тем же ID. Если его нет, возвращает expense.ErrNotFound.
 func (s *Store) Update(ctx context.Context, e expense.Expense) error {
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE expenses SET amount_minor = ?, category = ?, spent_on = ?, note = ? WHERE id = ?`,
-		e.AmountMinor, e.Category, e.SpentOn, e.Note, e.ID)
+		`UPDATE expenses SET amount_minor = ?, category_id = ?, spent_on = ?, note = ? WHERE id = ?`,
+		e.AmountMinor, e.CategoryID, e.SpentOn, e.Note, e.ID)
+	if isForeignKeyError(err) {
+		return unknownCategory(e.Draft)
+	}
 	if err != nil {
 		return fmt.Errorf("updating expense %d: %w", e.ID, err)
 	}
-	return requireAffected(result, e.ID)
+	return requireAffected(result, expense.ErrNotFound)
 }
 
 // Delete удаляет расход. Если его нет, возвращает expense.ErrNotFound.
@@ -136,17 +148,22 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("deleting expense %d: %w", id, err)
 	}
-	return requireAffected(result, id)
+	return requireAffected(result, expense.ErrNotFound)
 }
 
-// requireAffected возвращает expense.ErrNotFound, если запрос не затронул ни одной строки.
-func requireAffected(result sql.Result, id int64) error {
+// unknownCategory описывает ссылку на категорию, которой нет.
+func unknownCategory(draft expense.Draft) error {
+	return fmt.Errorf("%w: category %d does not exist", expense.ErrInvalid, draft.CategoryID)
+}
+
+// requireAffected возвращает notFound, если запрос не затронул ни одной строки.
+func requireAffected(result sql.Result, notFound error) error {
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("counting affected rows for expense %d: %w", id, err)
+		return fmt.Errorf("counting affected rows: %w", err)
 	}
 	if affected == 0 {
-		return expense.ErrNotFound
+		return notFound
 	}
 	return nil
 }

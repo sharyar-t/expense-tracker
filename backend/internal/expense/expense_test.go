@@ -9,7 +9,7 @@ import (
 func TestDraftNormalize(t *testing.T) {
 	t.Parallel()
 
-	valid := Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: "2026-12-28", Note: "обед"}
+	valid := Draft{AmountMinor: 1250, CategoryID: 2, SpentOn: "2026-12-28", Note: "обед"}
 
 	tests := []struct {
 		name    string
@@ -17,12 +17,11 @@ func TestDraftNormalize(t *testing.T) {
 		wantErr bool
 	}{
 		{"valid", func(*Draft) {}, false},
-		{"trims spaces", func(d *Draft) { d.Category = "  Кафе "; d.Note = " обед\n" }, false},
-		{"category limit counts characters", func(d *Draft) { d.Category = strings.Repeat("я", 51) }, true},
+		{"trims spaces", func(d *Draft) { d.Note = " обед\n" }, false},
 		{"zero amount", func(d *Draft) { d.AmountMinor = 0 }, true},
 		{"negative amount", func(d *Draft) { d.AmountMinor = -1 }, true},
 		{"amount too large", func(d *Draft) { d.AmountMinor = maxAmountMinor + 1 }, true},
-		{"blank category", func(d *Draft) { d.Category = "  " }, true},
+		{"missing category", func(d *Draft) { d.CategoryID = 0 }, true},
 		{"impossible date", func(d *Draft) { d.SpentOn = "2026-02-30" }, true},
 		{"note too long", func(d *Draft) { d.Note = strings.Repeat("я", 501) }, true},
 	}

@@ -7,7 +7,7 @@ import { Expenses } from './expenses';
 const lunch: Expense = {
   id: 1,
   amountMinor: 125050,
-  category: 'Кафе',
+  categoryId: 1,
   spentOn: '2026-12-28',
   note: 'обед',
 };
@@ -45,13 +45,17 @@ describe('Expenses', () => {
 
   const text = () => page.textContent!.replace(/\s+/g, ' ');
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Expenses);
     page = fixture.nativeElement;
+    (await nextRequest('GET', '/api/categories')).flush([
+      { id: 1, name: 'Кафе' },
+      { id: 2, name: 'Транспорт' },
+    ]);
   });
 
   afterEach(() => {
@@ -64,6 +68,7 @@ describe('Expenses', () => {
 
     expect(page.querySelectorAll('li').length).toBe(2);
     expect(text()).toContain('Всего: 1 251,00');
+    expect(page.querySelector('li strong')!.textContent).toBe('Кафе');
     expect(text()).toContain('28 декабря 2026');
   });
 
@@ -93,7 +98,7 @@ describe('Expenses', () => {
     await respondToList([]);
 
     type('#amount', '1 250,50');
-    type('#category', ' Кафе ');
+    type('#category', '1');
     type('#spent-on', '2026-12-28');
     type('#note', 'обед');
     submitForm();
@@ -101,7 +106,7 @@ describe('Expenses', () => {
     const request = await nextRequest('POST');
     expect(request.request.body).toEqual({
       amountMinor: 125050,
-      category: 'Кафе',
+      categoryId: 1,
       spentOn: '2026-12-28',
       note: 'обед',
     });
@@ -118,7 +123,7 @@ describe('Expenses', () => {
     await respondToList([]);
 
     type('#amount', '10');
-    type('#category', 'Кафе');
+    type('#category', '1');
     submitForm();
     (await nextRequest('POST')).flush('', { status: 500, statusText: 'Internal Server Error' });
 
@@ -150,7 +155,7 @@ describe('Expenses', () => {
     await fixture.whenStable();
     expect(text()).toContain('Изменить расход');
     expect(value('#amount').replace(/\s/g, ' ')).toBe('1 250,50');
-    expect(value('#category')).toBe('Кафе');
+    expect(value('#category')).toBe('1');
     expect(value('#spent-on')).toBe('2026-12-28');
     expect(value('#note')).toBe('обед');
 
@@ -159,7 +164,7 @@ describe('Expenses', () => {
     const request = await nextRequest('PUT', '/api/expenses/1');
     expect(request.request.body).toEqual({
       amountMinor: 9990,
-      category: 'Кафе',
+      categoryId: 1,
       spentOn: '2026-12-28',
       note: 'обед',
     });
@@ -172,14 +177,16 @@ describe('Expenses', () => {
   });
 
   it('switches between expenses and cancels without saving', async () => {
-    await respondToList([lunch, { ...lunch, id: 2, category: 'Транспорт' }]);
+    await respondToList([lunch, { ...lunch, id: 2, categoryId: 2 }]);
 
     button('Изменить').click();
     await fixture.whenStable();
-    type('#category', 'Другое');
+    type('#note', 'другое');
+    await fixture.whenStable();
     page.querySelector<HTMLButtonElement>('#edit-expense-2')!.click();
     await fixture.whenStable();
-    expect(value('#category')).toBe('Транспорт');
+    expect(value('#category')).toBe('2');
+    expect(value('#note')).toBe('обед');
 
     button('Отмена').click();
     await fixture.whenStable();

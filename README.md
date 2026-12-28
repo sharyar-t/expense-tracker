@@ -31,6 +31,10 @@ make frontend   # терминал 2: http://localhost:4200
 | `POST /api/expenses` | добавить расход |
 | `PUT /api/expenses/{id}` | изменить расход (передаются все поля) |
 | `DELETE /api/expenses/{id}` | удалить расход |
+| `GET /api/categories` | список категорий |
+| `POST /api/categories` | добавить категорию |
+| `PUT /api/categories/{id}` | переименовать категорию |
+| `DELETE /api/categories/{id}` | удалить категорию без расходов |
 
 Суммы передаются целым числом в сотых долях: 12,50 → `"amountMinor": 1250`.
 Авторизации нет, поэтому API по умолчанию доступен только с этого компьютера.

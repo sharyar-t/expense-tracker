@@ -1,11 +1,10 @@
 import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { CategoriesData } from '../categories/categories-data';
 import { ExpenseForm } from './components/expense-form';
 import { ExpenseList, editButtonId } from './components/expense-list';
-import { Expense } from './expense.model';
+import { Expense, NamedExpense } from './expense.model';
 import { formatAmount } from './expense-format';
 import { ExpensesData } from './expenses-data';
-
-const DEFAULT_CATEGORIES = ['Продукты', 'Кафе', 'Транспорт', 'Жильё', 'Здоровье', 'Развлечения'];
 
 @Component({
   selector: 'app-expenses',
@@ -15,21 +14,42 @@ const DEFAULT_CATEGORIES = ['Продукты', 'Кафе', 'Транспорт'
 })
 export class Expenses {
   private readonly data = inject(ExpensesData);
+  private readonly categoriesData = inject(CategoriesData);
   private readonly injector = inject(Injector);
 
-  protected readonly resource = this.data.expenses;
   protected readonly removeFailed = signal(false);
   protected readonly editing = signal<Expense | undefined>(undefined);
 
-  protected readonly expenses = computed(() =>
-    this.resource.hasValue() ? this.resource.value() : [],
+  protected readonly categories = this.categoriesData.sorted;
+  // Список показываем, только когда известны и расходы, и названия категорий.
+  protected readonly ready = computed(
+    () => this.data.expenses.hasValue() && this.categoriesData.categories.hasValue(),
   );
+  protected readonly failed = computed(
+    () => !!this.data.expenses.error() || !!this.categoriesData.categories.error(),
+  );
+
+  protected readonly expenses = computed<NamedExpense[]>(() => {
+    if (!this.data.expenses.hasValue()) {
+      return [];
+    }
+    const names = new Map(this.categories().map(({ id, name }) => [id, name]));
+    return this.data.expenses.value().map((expense) => ({
+      ...expense,
+      category: names.get(expense.categoryId) ?? 'Неизвестная категория',
+    }));
+  });
   protected readonly total = computed(() =>
     formatAmount(this.expenses().reduce((sum, expense) => sum + expense.amountMinor, 0)),
   );
-  protected readonly categories = computed(() => [
-    ...new Set([...DEFAULT_CATEGORIES, ...this.expenses().map((expense) => expense.category)]),
-  ]);
+
+  protected retry(): void {
+    for (const resource of [this.data.expenses, this.categoriesData.categories]) {
+      if (resource.error()) {
+        resource.reload();
+      }
+    }
+  }
 
   protected stopEditing(expense: Expense): void {
     // Пока сохранялся этот расход, могли открыть другой: его форму не закрываем.
@@ -42,7 +62,7 @@ export class Expenses {
     });
   }
 
-  protected async remove(expense: Expense): Promise<void> {
+  protected async remove(expense: NamedExpense): Promise<void> {
     const amount = formatAmount(expense.amountMinor);
     if (!confirm(`Удалить расход «${expense.category}» на сумму ${amount}?`)) {
       return;
@@ -55,7 +75,7 @@ export class Expenses {
       }
     } catch {
       this.removeFailed.set(true);
-      this.resource.reload();
+      this.data.expenses.reload();
     }
   }
 }

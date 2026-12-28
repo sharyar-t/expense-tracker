@@ -18,21 +18,15 @@
 
   <div class="field">
     <label for="category">Категория</label>
-    <input
-      id="category"
-      list="category-options"
-      autocomplete="off"
-      aria-describedby="category-error"
-      [formField]="expenseForm.category"
-    />
-    <datalist id="category-options">
-      @for (category of categories(); track category) {
-        <option [value]="category"></option>
+    <select id="category" aria-describedby="category-error" [formField]="expenseForm.categoryId">
+      <option value="">Выберите категорию</option>
+      @for (category of categories(); track category.id) {
+        <option [value]="category.id">{{ category.name }}</option>
       }
-    </datalist>
+    </select>
     <p class="error" id="category-error">
-      @if (expenseForm.category().touched()) {
-        {{ expenseForm.category().errors()[0]?.message }}
+      @if (expenseForm.categoryId().touched()) {
+        {{ expenseForm.categoryId().errors()[0]?.message }}
       }
     </p>
   </div>

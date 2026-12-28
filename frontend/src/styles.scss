@@ -25,7 +25,28 @@ body {
   background: var(--background);
 }
 
+h1,
+h2 {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+.card {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.error {
+  color: var(--danger);
+}
+
 input,
+select,
 button {
   min-height: 2.5rem;
   padding: 0.375rem 0.75rem;
@@ -36,7 +57,8 @@ button {
   border-radius: 0.5rem;
 }
 
-input {
+input,
+select {
   width: 100%;
 }
 

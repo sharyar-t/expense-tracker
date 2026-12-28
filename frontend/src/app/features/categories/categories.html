@@ -1,0 +1,59 @@
+<main>
+  <h1>Категории</h1>
+
+  <section class="card" aria-labelledby="new-category">
+    <h2 id="new-category">Новая категория</h2>
+    <app-category-form />
+  </section>
+
+  <section class="card" aria-labelledby="all-categories">
+    <h2 id="all-categories">Все категории</h2>
+    <p class="hint">Удалить можно только категорию без расходов.</p>
+    <p class="error" role="alert">{{ failure() }}</p>
+
+    @if (resource.hasValue()) {
+      <ul>
+        @for (row of rows(); track row.category.id) {
+          <li>
+            @if (editingId() === row.category.id) {
+              <app-category-form
+                [category]="row.category"
+                (saved)="stopEditing(row.category.id)"
+                (cancelled)="stopEditing(row.category.id)"
+              />
+            } @else {
+              <div class="details">
+                <strong>{{ row.category.name }}</strong>
+                <span class="hint">{{ row.usage }}</span>
+              </div>
+              <button
+                type="button"
+                [id]="'rename-category-' + row.category.id"
+                [attr.aria-label]="'Переименовать: ' + row.category.name"
+                (click)="editingId.set(row.category.id)"
+              >
+                Переименовать
+              </button>
+              @if (row.removable) {
+                <button
+                  type="button"
+                  [attr.aria-label]="'Удалить: ' + row.category.name"
+                  (click)="remove(row.category)"
+                >
+                  Удалить
+                </button>
+              }
+            }
+          </li>
+        } @empty {
+          <li>Категорий пока нет. Добавьте первую.</li>
+        }
+      </ul>
+    } @else if (resource.error()) {
+      <p role="alert">Не удалось загрузить категории.</p>
+      <button type="button" (click)="resource.reload()">Повторить</button>
+    } @else {
+      <p>Загрузка…</p>
+    }
+  </section>
+</main>

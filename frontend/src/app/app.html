@@ -1,0 +1,11 @@
+<nav aria-label="Основное меню">
+  <a
+    routerLink="/"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: true }"
+    >Расходы</a
+  >
+  <a routerLink="/categories" routerLinkActive="active" ariaCurrentWhenActive="page">Категории</a>
+</nav>
+<router-outlet />

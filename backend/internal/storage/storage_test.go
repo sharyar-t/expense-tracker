@@ -26,7 +26,7 @@ func TestStoreCreateListDelete(t *testing.T) {
 
 	var ids []int64
 	for _, date := range []string{"2026-12-01", "2026-12-28", "2026-12-28"} {
-		created, err := store.Create(ctx, expense.Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: date, Note: "обед"})
+		created, err := store.Create(ctx, expense.Draft{AmountMinor: 1250, CategoryID: 2, SpentOn: date, Note: "обед"})
 		if err != nil {
 			t.Fatalf("creating expense: %v", err)
 		}
@@ -45,8 +45,8 @@ func TestStoreCreateListDelete(t *testing.T) {
 		t.Fatalf("listing expenses: %v", err)
 	}
 	want := []expense.Expense{
-		{ID: ids[2], Draft: expense.Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: "2026-12-28", Note: "обед"}},
-		{ID: ids[0], Draft: expense.Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: "2026-12-01", Note: "обед"}},
+		{ID: ids[2], Draft: expense.Draft{AmountMinor: 1250, CategoryID: 2, SpentOn: "2026-12-28", Note: "обед"}},
+		{ID: ids[0], Draft: expense.Draft{AmountMinor: 1250, CategoryID: 2, SpentOn: "2026-12-01", Note: "обед"}},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -59,7 +59,7 @@ func TestOpenKeepsDataAfterReopen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "my data #1", "test.db")
 
 	first := openStore(t, path)
-	if _, err := first.Create(t.Context(), expense.Draft{AmountMinor: 1, Category: "Кафе", SpentOn: "2026-12-28"}); err != nil {
+	if _, err := first.Create(t.Context(), expense.Draft{AmountMinor: 1, CategoryID: 2, SpentOn: "2026-12-28"}); err != nil {
 		t.Fatalf("creating expense: %v", err)
 	}
 	if err := first.Close(); err != nil {
@@ -80,7 +80,7 @@ func TestStoreUpdate(t *testing.T) {
 	ctx := t.Context()
 	store := openStore(t, filepath.Join(t.TempDir(), "test.db"))
 
-	draft := expense.Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: "2026-12-28", Note: "обед"}
+	draft := expense.Draft{AmountMinor: 1250, CategoryID: 2, SpentOn: "2026-12-28", Note: "обед"}
 	other, err := store.Create(ctx, draft)
 	if err != nil {
 		t.Fatalf("creating expense: %v", err)
@@ -90,7 +90,7 @@ func TestStoreUpdate(t *testing.T) {
 		t.Fatalf("creating expense: %v", err)
 	}
 
-	target.Draft = expense.Draft{AmountMinor: 99, Category: "Транспорт", SpentOn: "2026-12-01"}
+	target.Draft = expense.Draft{AmountMinor: 99, CategoryID: 3, SpentOn: "2026-12-01"}
 	if err := store.Update(ctx, target); err != nil {
 		t.Fatalf("updating expense: %v", err)
 	}

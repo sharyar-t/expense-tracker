@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+label {
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+}
+
+.error {
+  min-height: 1.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
