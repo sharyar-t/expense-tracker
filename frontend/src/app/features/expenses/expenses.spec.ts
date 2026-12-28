@@ -38,6 +38,11 @@ describe('Expenses', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   }
 
+  const button = (label: string) =>
+    [...page.querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!;
+
+  const value = (selector: string) => page.querySelector<HTMLInputElement>(selector)!.value;
+
   const text = () => page.textContent!.replace(/\s+/g, ' ');
 
   beforeEach(() => {
@@ -124,7 +129,7 @@ describe('Expenses', () => {
   it('removes an expense only after confirmation', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await respondToList([lunch]);
-    const remove = page.querySelector<HTMLButtonElement>('li button')!;
+    const remove = button('Удалить');
 
     remove.click();
     await fixture.whenStable();
@@ -136,5 +141,79 @@ describe('Expenses', () => {
     await respondToList([]);
 
     expect(page.querySelectorAll('li').length).toBe(0);
+  });
+
+  it('edits an expense in the form', async () => {
+    await respondToList([lunch]);
+
+    button('Изменить').click();
+    await fixture.whenStable();
+    expect(text()).toContain('Изменить расход');
+    expect(value('#amount').replace(/\s/g, ' ')).toBe('1 250,50');
+    expect(value('#category')).toBe('Кафе');
+    expect(value('#spent-on')).toBe('2026-12-28');
+    expect(value('#note')).toBe('обед');
+
+    type('#amount', '99,90');
+    submitForm();
+    const request = await nextRequest('PUT', '/api/expenses/1');
+    expect(request.request.body).toEqual({
+      amountMinor: 9990,
+      category: 'Кафе',
+      spentOn: '2026-12-28',
+      note: 'обед',
+    });
+    request.flush({ ...lunch, amountMinor: 9990 });
+    await respondToList([{ ...lunch, amountMinor: 9990 }]);
+
+    expect(text()).toContain('Новый расход');
+    expect(text()).toContain('Всего: 99,90');
+    expect(value('#amount')).toBe('');
+  });
+
+  it('switches between expenses and cancels without saving', async () => {
+    await respondToList([lunch, { ...lunch, id: 2, category: 'Транспорт' }]);
+
+    button('Изменить').click();
+    await fixture.whenStable();
+    type('#category', 'Другое');
+    page.querySelector<HTMLButtonElement>('#edit-expense-2')!.click();
+    await fixture.whenStable();
+    expect(value('#category')).toBe('Транспорт');
+
+    button('Отмена').click();
+    await fixture.whenStable();
+    expect(text()).toContain('Новый расход');
+    http.expectNone({ method: 'PUT' });
+  });
+
+  it('keeps the edited values when saving fails', async () => {
+    await respondToList([lunch]);
+
+    button('Изменить').click();
+    await fixture.whenStable();
+    type('#amount', '10');
+    submitForm();
+    (await nextRequest('PUT', '/api/expenses/1')).flush('', {
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+
+    await vi.waitFor(() => expect(text()).toContain('Не удалось сохранить расход'));
+    expect(text()).toContain('Изменить расход');
+    expect(value('#amount')).toBe('10');
+  });
+
+  it('closes the form when the edited expense is removed', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await respondToList([lunch]);
+
+    button('Изменить').click();
+    await fixture.whenStable();
+    button('Удалить').click();
+    (await nextRequest('DELETE', '/api/expenses/1')).flush(null);
+    await respondToList([]);
+
+    expect(text()).toContain('Новый расход');
   });
 });

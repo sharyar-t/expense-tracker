@@ -19,6 +19,7 @@ const maxBodyBytes = 64 << 10
 type ExpenseStore interface {
 	List(ctx context.Context) ([]expense.Expense, error)
 	Create(ctx context.Context, draft expense.Draft) (expense.Expense, error)
+	Update(ctx context.Context, e expense.Expense) error
 	Delete(ctx context.Context, id int64) error
 }
 
@@ -43,6 +44,7 @@ func NewHandler(logger *slog.Logger, store ExpenseStore) http.Handler {
 	mux.HandleFunc("GET /api/health", h.health)
 	mux.HandleFunc("GET /api/expenses", h.listExpenses)
 	mux.HandleFunc("POST /api/expenses", h.createExpense)
+	mux.HandleFunc("PUT /api/expenses/{id}", h.updateExpense)
 	mux.HandleFunc("DELETE /api/expenses/{id}", h.deleteExpense)
 
 	// Не даёт чужим сайтам менять данные через браузер пользователя.
@@ -63,26 +65,8 @@ func (h *handler) listExpenses(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) createExpense(w http.ResponseWriter, r *http.Request) {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	decoder.DisallowUnknownFields()
-
-	var draft expense.Draft
-	if err := decoder.Decode(&draft); err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			h.writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
-			return
-		}
-		h.writeError(w, http.StatusBadRequest, "request body must be a valid expense in JSON")
-		return
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		h.writeError(w, http.StatusBadRequest, "request body must contain a single JSON object")
-		return
-	}
-
-	draft, err := draft.Normalize()
-	if err != nil {
-		h.writeError(w, http.StatusBadRequest, err.Error())
+	draft, ok := h.readDraft(w, r)
+	if !ok {
 		return
 	}
 
@@ -94,21 +78,82 @@ func (h *handler) createExpense(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusCreated, created)
 }
 
-func (h *handler) deleteExpense(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		h.writeError(w, http.StatusBadRequest, "expense id must be an integer")
+func (h *handler) updateExpense(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.readID(w, r)
+	if !ok {
+		return
+	}
+	draft, ok := h.readDraft(w, r)
+	if !ok {
 		return
 	}
 
-	switch err := h.store.Delete(r.Context(), id); {
-	case errors.Is(err, expense.ErrNotFound):
-		h.writeError(w, http.StatusNotFound, "expense not found")
-	case err != nil:
-		h.internalError(w, r, err)
-	default:
-		w.WriteHeader(http.StatusNoContent)
+	updated := expense.Expense{ID: id, Draft: draft}
+	if err := h.store.Update(r.Context(), updated); err != nil {
+		h.storeError(w, r, err)
+		return
 	}
+	h.writeJSON(w, http.StatusOK, updated)
+}
+
+func (h *handler) deleteExpense(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.readID(w, r)
+	if !ok {
+		return
+	}
+
+	if err := h.store.Delete(r.Context(), id); err != nil {
+		h.storeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// readID читает ID из пути. При ошибке сам отправляет ответ и возвращает false.
+func (h *handler) readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest, "expense id must be an integer")
+		return 0, false
+	}
+	return id, true
+}
+
+// readDraft читает и проверяет расход из тела запроса.
+// При ошибке сам отправляет ответ и возвращает false.
+func (h *handler) readDraft(w http.ResponseWriter, r *http.Request) (expense.Draft, bool) {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	decoder.DisallowUnknownFields()
+
+	var draft expense.Draft
+	if err := decoder.Decode(&draft); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			h.writeError(w, http.StatusRequestEntityTooLarge, "request body is too large")
+			return expense.Draft{}, false
+		}
+		h.writeError(w, http.StatusBadRequest, "request body must be a valid expense in JSON")
+		return expense.Draft{}, false
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		h.writeError(w, http.StatusBadRequest, "request body must contain a single JSON object")
+		return expense.Draft{}, false
+	}
+
+	draft, err := draft.Normalize()
+	if err != nil {
+		h.writeError(w, http.StatusBadRequest, err.Error())
+		return expense.Draft{}, false
+	}
+	return draft, true
+}
+
+// storeError отвечает 404, если расхода нет, и 500 при остальных ошибках хранилища.
+func (h *handler) storeError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, expense.ErrNotFound) {
+		h.writeError(w, http.StatusNotFound, "expense not found")
+		return
+	}
+	h.internalError(w, r, err)
 }
 
 // internalError пишет подробности в лог, а клиенту отдаёт общий текст.

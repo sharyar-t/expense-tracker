@@ -11,9 +11,23 @@
         </span>
       </div>
       <span class="amount">{{ row.amount }}</span>
-      <button type="button" [attr.aria-label]="row.removeLabel" (click)="removed.emit(row.expense)">
-        Удалить
-      </button>
+      <div class="actions">
+        <button
+          type="button"
+          [id]="row.editId"
+          [attr.aria-label]="row.editLabel"
+          (click)="edited.emit(row.expense)"
+        >
+          Изменить
+        </button>
+        <button
+          type="button"
+          [attr.aria-label]="row.removeLabel"
+          (click)="removed.emit(row.expense)"
+        >
+          Удалить
+        </button>
+      </div>
     </li>
   }
 </ul>

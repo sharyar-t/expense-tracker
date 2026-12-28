@@ -74,3 +74,35 @@ func TestOpenKeepsDataAfterReopen(t *testing.T) {
 		t.Errorf("got %d expenses, want 1", len(got))
 	}
 }
+
+func TestStoreUpdate(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store := openStore(t, filepath.Join(t.TempDir(), "test.db"))
+
+	draft := expense.Draft{AmountMinor: 1250, Category: "Кафе", SpentOn: "2026-12-28", Note: "обед"}
+	other, err := store.Create(ctx, draft)
+	if err != nil {
+		t.Fatalf("creating expense: %v", err)
+	}
+	target, err := store.Create(ctx, draft)
+	if err != nil {
+		t.Fatalf("creating expense: %v", err)
+	}
+
+	target.Draft = expense.Draft{AmountMinor: 99, Category: "Транспорт", SpentOn: "2026-12-01"}
+	if err := store.Update(ctx, target); err != nil {
+		t.Fatalf("updating expense: %v", err)
+	}
+	if err := store.Update(ctx, expense.Expense{ID: target.ID + 1, Draft: draft}); !errors.Is(err, expense.ErrNotFound) {
+		t.Errorf("updating missing expense: error = %v, want ErrNotFound", err)
+	}
+
+	got, err := store.List(ctx)
+	if err != nil {
+		t.Fatalf("listing expenses: %v", err)
+	}
+	if want := []expense.Expense{other, target}; !slices.Equal(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}

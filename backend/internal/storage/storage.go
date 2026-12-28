@@ -119,15 +119,31 @@ func (s *Store) Create(ctx context.Context, draft expense.Draft) (expense.Expens
 	return expense.Expense{ID: id, Draft: draft}, nil
 }
 
+// Update заменяет данные расхода с тем же ID. Если его нет, возвращает expense.ErrNotFound.
+func (s *Store) Update(ctx context.Context, e expense.Expense) error {
+	result, err := s.db.ExecContext(ctx,
+		`UPDATE expenses SET amount_minor = ?, category = ?, spent_on = ?, note = ? WHERE id = ?`,
+		e.AmountMinor, e.Category, e.SpentOn, e.Note, e.ID)
+	if err != nil {
+		return fmt.Errorf("updating expense %d: %w", e.ID, err)
+	}
+	return requireAffected(result, e.ID)
+}
+
 // Delete удаляет расход. Если его нет, возвращает expense.ErrNotFound.
 func (s *Store) Delete(ctx context.Context, id int64) error {
 	result, err := s.db.ExecContext(ctx, `DELETE FROM expenses WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("deleting expense %d: %w", id, err)
 	}
+	return requireAffected(result, id)
+}
+
+// requireAffected возвращает expense.ErrNotFound, если запрос не затронул ни одной строки.
+func requireAffected(result sql.Result, id int64) error {
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("deleting expense %d: %w", id, err)
+		return fmt.Errorf("counting affected rows for expense %d: %w", id, err)
 	}
 	if affected == 0 {
 		return expense.ErrNotFound

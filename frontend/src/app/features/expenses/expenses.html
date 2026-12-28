@@ -1,9 +1,19 @@
 <main>
   <h1>Расходы</h1>
 
-  <section aria-labelledby="new-expense">
-    <h2 id="new-expense">Новый расход</h2>
-    <app-expense-form [categories]="categories()" />
+  <section aria-labelledby="expense-form">
+    @if (editing(); as expense) {
+      <h2 id="expense-form">Изменить расход</h2>
+      <app-expense-form
+        [categories]="categories()"
+        [expense]="expense"
+        (saved)="stopEditing($event)"
+        (cancelled)="stopEditing(expense)"
+      />
+    } @else {
+      <h2 id="expense-form">Новый расход</h2>
+      <app-expense-form [categories]="categories()" />
+    }
   </section>
 
   <section aria-labelledby="history">
@@ -24,7 +34,11 @@
 
     @if (resource.hasValue()) {
       @if (expenses().length) {
-        <app-expense-list [expenses]="expenses()" (removed)="remove($event)" />
+        <app-expense-list
+          [expenses]="expenses()"
+          (edited)="editing.set($event)"
+          (removed)="remove($event)"
+        />
       } @else {
         <p>Расходов пока нет. Добавьте первый.</p>
       }

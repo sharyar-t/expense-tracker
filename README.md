@@ -29,6 +29,7 @@ make frontend   # терминал 2: http://localhost:4200
 | --- | --- |
 | `GET /api/expenses` | список расходов, сначала новые |
 | `POST /api/expenses` | добавить расход |
+| `PUT /api/expenses/{id}` | изменить расход (передаются все поля) |
 | `DELETE /api/expenses/{id}` | удалить расход |
 
 Суммы передаются целым числом в сотых долях: 12,50 → `"amountMinor": 1250`.

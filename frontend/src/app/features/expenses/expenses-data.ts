@@ -16,6 +16,11 @@ export class ExpensesData {
     this.expenses.reload();
   }
 
+  async update(id: number, draft: ExpenseDraft): Promise<void> {
+    await firstValueFrom(this.http.put<Expense>(`${EXPENSES_URL}/${id}`, draft));
+    this.expenses.reload();
+  }
+
   async remove(id: number): Promise<void> {
     await firstValueFrom(this.http.delete<void>(`${EXPENSES_URL}/${id}`));
     this.expenses.reload();
