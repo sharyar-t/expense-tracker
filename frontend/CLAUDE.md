@@ -1,12 +1,40 @@
+# Фронтенд
+
+Приложение на Angular 22. Общие правила проекта — в `../CLAUDE.md`.
+
+## Команды
+
+Из `frontend/`:
+
+```bash
+npm install     # перед первым запуском; версия Node.js — в ../.nvmrc
+npm start       # localhost:4200, для /api нужен запущенный бэкенд
+npm test -- --watch=false
+npm test -- --watch=false --include='**/expenses.spec.ts' --filter='adds an expense'   # один тест
+npm run build
+npx prettier --write src
+```
+
+Линтеры не настроены.
+
+## Архитектура
+
+- Экраны лежат в `src/app/features/<имя>/` и подключаются лениво в `src/app/app.routes.ts`. Вложенные компоненты экрана — в его папке `components/`.
+- `ExpensesData` и `CategoriesData` владеют состоянием: список загружает `httpResource`, а после каждого изменения он перезапрашивается с сервера.
+- Название категории к расходу подставляет `Expenses` из `CategoriesData`.
+- Суммы переводятся в десятичный вид и обратно только в `expense-format.ts`. Там же форматируются даты.
+
+## Правила Angular
+
 You are an expert in TypeScript, Angular, and scalable web application development. You write functional, maintainable, performant, and accessible code following Angular and TypeScript best practices.
 
-## TypeScript Best Practices
+### TypeScript Best Practices
 
 - Use strict type checking
 - Prefer type inference when the type is obvious
 - Avoid the `any` type; use `unknown` when type is uncertain
 
-## Angular Best Practices
+### Angular Best Practices
 
 - Always use standalone components over NgModules
 - Must NOT set `standalone: true` inside Angular decorators. It's the default in Angular v20+.
@@ -17,12 +45,12 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Use `NgOptimizedImage` for all static images.
   - `NgOptimizedImage` does not work for inline base64 images.
 
-## Accessibility Requirements
+### Accessibility Requirements
 
 - It MUST pass all AXE checks.
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 
-## Components
+### Components
 
 - Keep components small and focused on a single responsibility
 - Use `input()` and `output()` functions instead of decorators
@@ -37,21 +65,21 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Do NOT import `CommonModule`, import only the directives and pipes the template uses, such as `AsyncPipe` or `DatePipe`
 - When using external templates/styles, use paths relative to the component TS file.
 
-## State Management
+### State Management
 
 - Use signals for local component state
 - Use `computed()` for derived state
 - Keep state transformations pure and predictable
 - Do NOT use `mutate` on signals, use `update` or `set` instead
 
-## Templates
+### Templates
 
 - Keep templates simple and avoid complex logic
 - Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
 - Use the async pipe to handle observables
 - Do not assume globals like (`new Date()`) are available.
 
-## Services
+### Services
 
 - Design services around a single responsibility
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
